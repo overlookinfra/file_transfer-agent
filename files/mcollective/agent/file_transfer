@@ -110,7 +110,7 @@ module FileTransfer
     # @return [Hash] bytes, size and sha256, as the DDL declares
     def put
       destination = destination_input
-      path = temp_path(destination, @data.fetch('token'))
+      path = temp_path(destination, token_input)
       offset = integer_input('offset')
       final = @data.fetch('final', false)
       digest = @data['sha256']
@@ -158,7 +158,7 @@ module FileTransfer
     #
     # @return [Hash] removed, as the DDL declares
     def abort
-      File.unlink(temp_path(path_input('destination'), @data.fetch('token')))
+      File.unlink(temp_path(path_input('destination'), token_input))
       { 'removed' => true }
     rescue Errno::ENOENT, Errno::ENOTDIR
       { 'removed' => false }
@@ -284,7 +284,7 @@ module FileTransfer
     # The temporary file an upload to this node writes to.
     #
     # @param destination [String] The validated destination
-    # @param token [String] The token the caller chose, 16 hex characters by the DDL
+    # @param token [String] The validated token the caller chose
     # @return [String] The temporary file beside the destination
     def temp_path(destination, token)
       File.join(File.dirname(destination), "#{TEMP_PREFIX}#{token}")
@@ -474,6 +474,15 @@ module FileTransfer
       end
 
       destination
+    end
+
+    # @return [String] The token input, which names the temporary file
+    # @raise [Failure] For anything but 16 lowercase hex characters
+    def token_input
+      token = @data.fetch('token')
+      raise Failure.new(INVALID_DATA, 'The token input must be 16 lowercase hex characters') unless token.match?(/\A[0-9a-f]{16}\z/)
+
+      token
     end
 
     # The mode as the octal digits the DDL validated, or nil when none was given.

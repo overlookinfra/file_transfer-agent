@@ -59,6 +59,20 @@ RSpec.describe 'the file_transfer agent abort action' do
     end
   end
 
+  it 'refuses a token with a parent reference and removes nothing' do
+    # The directory lets the token a/../victim resolve to the victim beside it.
+    victim = File.join(root, 'victim')
+    Dir.mkdir(File.join(root, '.file_transfer-a'))
+    File.write(victim, 'the victim')
+
+    reply = run_agent('abort', { destination: destination, token: 'a/../victim' })
+
+    expect(reply.statuscode).to eq(4)
+    expect(reply.statusmsg).to include('The token input must be 16 lowercase hex characters')
+    expect(Dir.children(root)).to contain_exactly('.file_transfer-a', 'victim')
+    expect(File.binread(victim)).to eq('the victim')
+  end
+
   it 'answers removed false for a destination that is a device, beside which put creates nothing' do
     reply = run_agent('abort', { destination: '/dev/null', token: token })
 
