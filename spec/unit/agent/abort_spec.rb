@@ -49,6 +49,14 @@ RSpec.describe 'the file_transfer agent abort action' do
       expect(reply.statusmsg).to include('The destination input must be an absolute path')
       expect(File.binread(temp_file)).to eq('partial')
     end
+
+    it 'refuses a destination with a .. component and removes nothing' do
+      reply = run_agent('abort', { destination: File.join(root, 'sub', '..', 'file.bin'), token: token })
+
+      expect(reply.statuscode).to eq(4)
+      expect(reply.statusmsg).to include('The destination input must not have a . or .. component')
+      expect(File.binread(temp_file)).to eq('partial')
+    end
   end
 
   it 'answers removed false for a destination that is a device, beside which put creates nothing' do

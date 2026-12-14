@@ -51,6 +51,16 @@ module MCollective
           path.end_with?('/') || (!path.start_with?('/') && path.end_with?('\\'))
         end
 
+        # A node's path without its trailing separators, read as in
+        # last_component. The agent refuses a trailing separator. A root
+        # keeps its separator, since it is another path without it.
+        #
+        # @param path [String]
+        # @return [String]
+        def self.without_trailing_separator(path)
+          path.sub(path.start_with?('/') ? %r{(?<=[^/])/+\z} : %r{(?<=[^/\\:])[/\\]+\z}, '')
+        end
+
         # A process without a locale tags paths as plain bytes, and Find tags
         # each entry like its root, so such a path is read as UTF-8.
         #

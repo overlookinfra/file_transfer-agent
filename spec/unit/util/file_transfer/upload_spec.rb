@@ -95,6 +95,27 @@ RSpec.describe MCollective::Util::FileTransfer::Client, '#upload' do
     expect(outcomes[node2]).to be_success
   end
 
+  it 'asks the nodes about a destination typed with a trailing slash without the slash and writes the file inside that directory' do
+    stub_stat { |_args, names| results_for(names, { exists: true, type: 'directory' }) }
+
+    outcomes = client.upload(source, '/opt/app/', [node1])
+
+    stat_call = rpc.calls.first
+    expect(stat_call.first).to eq(:stat)
+    expect(stat_call[1][:path]).to eq('/opt/app')
+    expect(put_calls.map { |call| call[:destination] }.uniq).to eq(['/opt/app/source.bin'])
+    expect(outcomes[node1].path).to eq('/opt/app/source.bin')
+  end
+
+  it 'writes a file sent to a Windows root inside it with no second separator' do
+    stub_stat { |_args, names| results_for(names, { exists: true, type: 'directory' }) }
+
+    outcomes = client.upload(source, 'C:\\', [node1])
+
+    expect(put_calls.map { |call| call[:destination] }.uniq).to eq(['C:\\source.bin'])
+    expect(outcomes[node1].path).to eq('C:\\source.bin')
+  end
+
   it 'sends a file whose name starts with a tilde under that name' do
     tilde = local_file('~notes.txt', 'n')
     stub_stat { |_args, names| results_for(names, { exists: true, type: 'directory' }) }
@@ -664,7 +685,7 @@ RSpec.describe MCollective::Util::FileTransfer::Client, '#upload' do
       end
     end
 
-    it 'makes a destination that ends in a slash and does not exist yet' do
+    it 'makes a destination typed with a trailing slash that does not exist yet, without the slash' do
       FileUtils.mkdir_p(tree)
       File.binwrite(File.join(tree, 'a.txt'), 'a')
       mkdirs = []
@@ -675,7 +696,7 @@ RSpec.describe MCollective::Util::FileTransfer::Client, '#upload' do
 
       outcomes = client.upload(tree, '/opt/app/tree/', [node1])
 
-      expect(mkdirs).to eq(['/opt/app/tree/'])
+      expect(mkdirs).to eq(['/opt/app/tree'])
       expect(put_calls.select { |call| call[:final] }.map { |call| call[:destination] }).to eq(['/opt/app/tree/a.txt'])
       expect(outcomes[node1]).to be_success
     end

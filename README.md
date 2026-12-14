@@ -90,8 +90,13 @@ mcollective_agent_file_transfer::policies:
 Read-only access grants `stat list get`. Per-path restrictions need Choria's
 rego authorization provider, which sees the action arguments as
 `input.data.destination` and `input.data.path`. Every chunk of a `put`
-includes `destination`, so such a policy applies to every chunk. Pass a
-policy file through `mcollective_agent_file_transfer::rego_policy_source`.
+includes `destination`, so such a policy applies to every chunk. The agent
+refuses a path with a `.` or `..` component, or with a doubled or trailing
+separator, so a policy sees the path that the agent uses. The agent follows
+symbolic links, so a rule that denies a path does not cover a link to that
+path, and a link inside an allowed directory leads out of it. Prefer rules
+that allow directories over rules that deny single paths. Pass a policy file
+through `mcollective_agent_file_transfer::rego_policy_source`.
 
 The agent runs with the Choria server's privileges and has no allowlist of
 its own.

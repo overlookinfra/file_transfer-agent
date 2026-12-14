@@ -72,4 +72,26 @@ RSpec.describe MCollective::Util::FileTransfer::Client do
     # The download stats the root, lists it once and fetches each file, with no stat per file.
     expect(rpc.calls.map(&:first).last(4)).to eq([:stat, :list, :get, :get])
   end
+
+  it 'uploads a file into an existing directory typed with a trailing separator' do
+    source = local_file('source.bin', 'content')
+    directory = File.join(workdir, 'existing')
+    Dir.mkdir(directory)
+
+    uploaded = client.upload(source, "#{directory}/", [node1])
+
+    expect(uploaded[node1]).to be_success
+    expect(File.read(File.join(directory, 'source.bin'))).to eq('content')
+  end
+
+  it 'downloads a directory typed with a trailing separator and places its tree' do
+    tree = File.join(workdir, 'tree')
+    Dir.mkdir(tree)
+    File.write(File.join(tree, 'top.txt'), 'top')
+
+    downloaded = client.download("#{tree}/", { node1 => download_dir })
+
+    expect(downloaded[node1]).to be_success
+    expect(File.read(File.join(download_dir, 'tree', 'top.txt'))).to eq('top')
+  end
 end

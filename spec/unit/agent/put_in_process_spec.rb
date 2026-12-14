@@ -42,6 +42,15 @@ RSpec.describe 'the file_transfer put action in process' do
       expect(reply['statuscode']).to eq(0)
       expect(Dir.children(workdir)).to eq(['.file_transfer-0123456789abcdef'])
     end
+
+    # The host that runs the spec reads 2 leading separators like 1, so the
+    # temporary file lands in workdir.
+    it 'accepts a destination that begins with 2 separators, like a UNC path does' do
+      reply = put("/#{File.join(workdir, 'file')}")
+
+      expect(reply['statuscode']).to eq(0)
+      expect(Dir.children(workdir)).to eq(['.file_transfer-0123456789abcdef'])
+    end
   end
 
   describe 'on a disk that fills' do
