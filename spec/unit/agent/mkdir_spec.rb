@@ -112,6 +112,22 @@ RSpec.describe 'the file_transfer agent mkdir action' do
     expect(reply.exitstatus).to eq(0)
   end
 
+  it 'refuses a path with a .. component and creates nothing' do
+    reply = run_agent('mkdir', { 'path' => File.join(root, 'one', '..', 'two') })
+
+    expect(reply.statuscode).to eq(4)
+    expect(reply.statusmsg).to include('The path input must not have a . or .. component')
+    expect(Dir.children(root)).to be_empty
+  end
+
+  it 'refuses a path with a . component and creates nothing' do
+    reply = run_agent('mkdir', { 'path' => File.join(root, '.', 'made') })
+
+    expect(reply.statuscode).to eq(4)
+    expect(reply.statusmsg).to include('The path input must not have a . or .. component')
+    expect(Dir.children(root)).to be_empty
+  end
+
   it 'applies setgid and setuid bits from a 4-digit mode, which the kernel drops at creation' do
     target = File.join(root, 'shared', 'setuid')
 
@@ -119,16 +135,6 @@ RSpec.describe 'the file_transfer agent mkdir action' do
 
     expect(reply.statuscode).to eq(0)
     expect(mode_of(target)).to eq('6775')
-  end
-
-  it 'normalizes the path before creating it' do
-    normalized = File.join(root, 'two', 'leaf')
-
-    reply = run_agent('mkdir', { 'path' => File.join(root, 'one', '..', 'two', '.', 'leaf') })
-
-    expect(reply.statuscode).to eq(0)
-    expect(File.directory?(normalized)).to be(true)
-    expect(File.exist?(File.join(root, 'one'))).to be(false)
   end
 
   it 'refuses a path under a parent the agent may not write' do

@@ -36,6 +36,8 @@ module MCollective
         # @return [Hash{String => Outcome}] By identity
         def run(source, destination_dirs)
           identities = destination_dirs.keys
+          # The agent refuses a trailing separator, which says nothing about a source.
+          source = LocalPath.without_trailing_separator(source)
           # The copies are written under the source's name, so a name that is not
           # one plain component fails every node before any call.
           name = LocalPath.last_component(source)

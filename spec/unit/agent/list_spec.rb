@@ -216,6 +216,14 @@ RSpec.describe 'the file_transfer agent list action' do
     expect(reply.statusmsg).to include('The path input must be an absolute path')
   end
 
+  it 'rejects a path with a .. component' do
+    reply = list(File.join(dir, 'sub', '..'))
+
+    expect(reply.statuscode).to eq(4)
+    expect(reply.statusmsg).to include('The path input must not have a . or .. component')
+    expect(reply.data).to be_empty
+  end
+
   it 'aborts when the path is a regular file' do
     path = File.join(dir, 'file.txt')
     File.write(path, 'x')
@@ -249,13 +257,6 @@ RSpec.describe 'the file_transfer agent list action' do
     expect(reply.statuscode).to eq(0)
     expect(reply.statusmsg).to eq('OK')
     expect(reply.data).to eq('entries' => [])
-  end
-
-  it 'normalizes the path before listing it' do
-    create_files('a')
-    reply = list(File.join(dir, 'sub', '..'))
-
-    expect(entry_names(reply)).to eq(['a'])
   end
 
   it 'aborts for an entry whose name is not valid UTF-8 and names it' do

@@ -169,11 +169,14 @@ RSpec.describe 'file_transfer put final chunk' do
       expect(Dir.children(root)).to be_empty
     end
 
-    it 'renames to the normalized path when the destination contains current and parent references' do
-      reply = run_agent('put', final_chunk(destination: File.join(root, 'sub', '..', '.', 'delivered.bin')))
+    it 'refuses a destination with a .. component and leaves the file at the path it expands to alone' do
+      File.write(destination_path, 'the good copy')
 
-      expect(reply.statuscode).to eq(0)
-      expect(File.binread(destination_path)).to eq(content)
+      reply = run_agent('put', final_chunk(destination: File.join(root, 'sub', '..', 'delivered.bin')))
+
+      expect(reply.statuscode).to eq(4)
+      expect(reply.statusmsg).to include('The destination input must not have a . or .. component')
+      expect(File.binread(destination_path)).to eq('the good copy')
       expect(Dir.children(root)).to eq(['delivered.bin'])
     end
   end

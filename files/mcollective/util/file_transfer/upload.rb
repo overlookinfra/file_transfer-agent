@@ -62,17 +62,22 @@ module MCollective
         # @return [Array(Hash{String => String}, Hash{String => Outcome})] The path per identity
         #   that resolved, and the failures
         def resolve_destinations(name, destination, identities, directory:)
-          response = @rpc.call(identities, "file_transfer.stat #{destination}") { |client| client.stat(path: destination) }
+          # The agent refuses a trailing separator, so the nodes are asked
+          # without the one that names a directory here.
+          path = LocalPath.without_trailing_separator(destination)
+          response = @rpc.call(identities, "file_transfer.stat #{path}") { |client| client.stat(path: path) }
           failures = response.errors.dup
           destinations = {}
           response.responded.each do |identity, data|
             if data[:type] == 'directory'
-              destinations[identity] = File.join(destination, name)
+              # Only a root still ends in a separator, and File.join on a
+              # POSIX controller would add a second one behind a backslash.
+              destinations[identity] = LocalPath.names_directory?(path) ? path + name : File.join(path, name)
             elsif !directory && LocalPath.names_directory?(destination)
               failures[identity] = Outcome.failure(identity, :transfer_failed,
                 "#{destination} #{data[:exists] ? 'is not a directory' : 'does not exist'} on #{identity}")
             else
-              destinations[identity] = destination
+              destinations[identity] = path
             end
           end
           [destinations, failures]

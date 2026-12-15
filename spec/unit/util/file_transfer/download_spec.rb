@@ -253,6 +253,17 @@ RSpec.describe MCollective::Util::FileTransfer::Client, '#download' do
     expect(outcomes[node1].error_message).to include('is not a regular file or directory')
   end
 
+  it 'asks the nodes about a source typed with a trailing slash without the slash' do
+    stub_flat_tree({ node1 => { 'a.txt' => 'a' } })
+
+    outcomes = client.download('/srv/data/', destination_dirs.slice(node1))
+
+    stat_call, list_call = rpc.calls
+    expect(stat_call[1][:path]).to eq('/srv/data')
+    expect(list_call[1][:path]).to eq('/srv/data')
+    expect(outcomes[node1]).to be_success
+  end
+
   it 'fails every node for a source whose name is not a plain file name, before any call' do
     outcomes = client.download('/srv/data/..', destination_dirs)
 

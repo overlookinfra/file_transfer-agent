@@ -50,6 +50,8 @@ module FileTransfer
   # open the file for writing there. Windows has no named pipe in the
   # filesystem that the flag guards against, so the flag is left out.
   NONBLOCK = WINDOWS ? 0 : File::NONBLOCK
+  # File::ALT_SEPARATOR is the backslash on Windows and nil elsewhere.
+  SEPARATORS = [File::SEPARATOR, File::ALT_SEPARATOR].compact.freeze
 
   OK = 0
   ABORTED = 1
@@ -108,7 +110,7 @@ module FileTransfer
     # @return [Hash] bytes, size and sha256, as the DDL declares
     def put
       destination = destination_input
-      path = temp_path(destination, @data.fetch('token'))
+      path = temp_path(destination, token_input)
       offset = integer_input('offset')
       final = @data.fetch('final', false)
       digest = @data['sha256']
@@ -156,7 +158,7 @@ module FileTransfer
     #
     # @return [Hash] removed, as the DDL declares
     def abort
-      File.unlink(temp_path(path_input('destination'), @data.fetch('token')))
+      File.unlink(temp_path(path_input('destination'), token_input))
       { 'removed' => true }
     rescue Errno::ENOENT, Errno::ENOTDIR
       { 'removed' => false }
@@ -282,7 +284,7 @@ module FileTransfer
     # The temporary file an upload to this node writes to.
     #
     # @param destination [String] The validated destination
-    # @param token [String] The token the caller chose, 16 hex characters by the DDL
+    # @param token [String] The validated token the caller chose
     # @return [String] The temporary file beside the destination
     def temp_path(destination, token)
       File.join(File.dirname(destination), "#{TEMP_PREFIX}#{token}")
@@ -428,11 +430,23 @@ module FileTransfer
 
     # @param key [String] The input's name
     # @return [String] The expanded absolute path
-    # @raise [Failure] For anything but an absolute path
+    # @raise [Failure] For anything but an absolute path with no . or .. component and no
+    #   doubled or trailing separator
     def path_input(key)
       value = @data.fetch(key)
       unless value.valid_encoding? && !value.include?("\0") && File.absolute_path?(value)
         raise Failure.new(INVALID_DATA, "The #{key} input must be an absolute path")
+      end
+
+      # The Choria server authorizes the path as the caller sent it, so a
+      # second spelling of a path is refused here. Two leading separators
+      # start a UNC path on Windows, and a root keeps its separator.
+      separator = Regexp.union(*SEPARATORS)
+      dotted = value.split(separator).intersect?(['.', '..'])
+      doubled = value.index(/#{separator}{2}/, WINDOWS ? 1 : 0)
+      trailing = value.end_with?(*SEPARATORS) && File.dirname(value) != value
+      if dotted || doubled || trailing
+        raise Failure.new(INVALID_DATA, "The #{key} input must not have a . or .. component or a doubled or trailing separator")
       end
 
       File.expand_path(value)
@@ -447,12 +461,12 @@ module FileTransfer
     # @return [String] The expanded destination
     # @raise [Failure]
     def destination_input
-      destination = path_input('destination')
       given = @data.fetch('destination')
-      if given.end_with?(*[File::SEPARATOR, File::ALT_SEPARATOR].compact)
+      if given.end_with?(*SEPARATORS)
         raise Failure.new(INVALID_DATA, 'The destination input must name a file, so it cannot end in a separator')
       end
 
+      destination = path_input('destination')
       last = given.split(%r{[/\\]}).last.to_s
       if WINDOWS && (last.include?(':') || last.match?(/\A(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])(\..*)?\z/i) || last.end_with?('.', ' '))
         raise Failure.new(INVALID_DATA, 'The last component of the destination must not contain a colon, a device name, or a trailing dot ' \
@@ -460,6 +474,15 @@ module FileTransfer
       end
 
       destination
+    end
+
+    # @return [String] The token input, which names the temporary file
+    # @raise [Failure] For anything but 16 lowercase hex characters
+    def token_input
+      token = @data.fetch('token')
+      raise Failure.new(INVALID_DATA, 'The token input must be 16 lowercase hex characters') unless token.match?(/\A[0-9a-f]{16}\z/)
+
+      token
     end
 
     # The mode as the octal digits the DDL validated, or nil when none was given.

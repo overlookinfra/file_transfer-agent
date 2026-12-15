@@ -109,6 +109,7 @@ end
 
 RSpec.shared_context 'with a download client' do
   include_context 'with a file transfer client'
+
   include FileTransferDownloadHelpers
 
   let(:destination) { File.join(workdir, 'downloads') }

@@ -117,6 +117,21 @@ RSpec.describe MCollective::Util::FileTransfer::LocalPath do
     end
   end
 
+  describe '.without_trailing_separator' do
+    {
+      'a POSIX path that ends in a slash' => ['/var/log/', '/var/log'],
+      'the POSIX root' => ['/', '/'],
+      'a POSIX path whose name ends in a backslash' => ['/var/log\\', '/var/log\\'],
+      'a Windows path that ends in a backslash' => ['C:\\dir\\', 'C:\\dir'],
+      'a Windows path that ends in a slash' => ['C:/dir/', 'C:/dir'],
+      'a Windows root' => ['C:\\', 'C:\\'],
+    }.each do |description, (path, expected)|
+      it "returns #{expected.inspect} for #{description}" do
+        expect(described_class.without_trailing_separator(path)).to eq(expected)
+      end
+    end
+  end
+
   describe '.as_utf8' do
     it 'reads a path tagged as plain bytes as UTF-8' do
       path = described_class.as_utf8('/var/log/café.log'.b)

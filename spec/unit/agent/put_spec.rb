@@ -132,6 +132,34 @@ RSpec.describe 'the file_transfer agent put action' do
       expect(reply.statusmsg).to include('The offset input must be at least 0')
       expect(Dir.children(root)).to be_empty
     end
+
+    context 'with a token that is not 16 lowercase hex characters' do
+      # The directory lets the token a/../victim resolve to the victim beside it.
+      let(:victim) { File.join(root, 'victim') }
+
+      before do
+        Dir.mkdir(File.join(root, '.file_transfer-a'))
+        File.write(victim, 'the victim')
+      end
+
+      {
+        'a parent reference' => 'a/../victim',
+        'a trailing newline' => "0123456789abcdef\n",
+        '15 characters' => '0123456789abcde',
+        '17 characters' => '0123456789abcdef0',
+        'uppercase hex' => '0123456789ABCDEF',
+      }.each do |description, bad_token|
+        it "refuses a token with #{description} and creates nothing" do
+          reply = run_agent('put', chunk_request(token: bad_token))
+
+          expect(reply.statuscode).to eq(4)
+          expect(reply.statusmsg).to include('The token input must be 16 lowercase hex characters')
+          expect(Dir.children(root)).to contain_exactly('.file_transfer-a', 'victim')
+          expect(Dir.children(File.join(root, '.file_transfer-a'))).to be_empty
+          expect(File.binread(victim)).to eq('the victim')
+        end
+      end
+    end
   end
 
   describe 'the reply of a non-final chunk' do

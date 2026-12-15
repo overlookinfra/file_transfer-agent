@@ -94,16 +94,6 @@ RSpec.describe 'the file_transfer agent get action' do
     expect(reply.data).to include('bytes' => 100, 'size' => 100)
   end
 
-  it 'folds a parent reference in the path before reading' do
-    # expand_path is lexical, so the component that does not exist never reaches the filesystem.
-    path = File.join(File.dirname(source), 'no-such-dir', '..', File.basename(source))
-
-    reply = run_agent('get', { path: path, offset: 0, max_bytes: 1000 })
-
-    expect(reply.statuscode).to eq(0)
-    expect(decoded(reply)).to eq(content)
-  end
-
   it 'leaves the file it reads untouched' do
     mtime = File.stat(source).mtime
     mode = mode_of(source)
@@ -165,6 +155,16 @@ RSpec.describe 'the file_transfer agent get action' do
 
     expect(reply.statuscode).to eq(4)
     expect(reply.statusmsg).to include('The path input must be an absolute path')
+    expect(reply.data).to eq({})
+  end
+
+  it 'rejects a path with a .. component as invalid data and answers no content' do
+    path = File.join(File.dirname(source), 'no-such-dir', '..', File.basename(source))
+
+    reply = run_agent('get', { path: path, offset: 0, max_bytes: 1000 })
+
+    expect(reply.statuscode).to eq(4)
+    expect(reply.statusmsg).to include('The path input must not have a . or .. component')
     expect(reply.data).to eq({})
   end
 

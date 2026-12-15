@@ -157,6 +157,56 @@ RSpec.describe 'the file_transfer agent stat action' do
     expect(reply.stdout).to be_empty
   end
 
+  it 'refuses a path with a .. component' do
+    reply = run_agent('stat', { path: "/etc/..#{file}" })
+
+    expect(reply.statuscode).to eq(4)
+    expect(reply.statusmsg).to include('The path input must not have a . or .. component')
+    expect(reply.data).to be_empty
+  end
+
+  it 'refuses a path with a doubled separator' do
+    reply = run_agent('stat', { path: "#{root}//file.txt" })
+
+    expect(reply.statuscode).to eq(4)
+    expect(reply.statusmsg).to include('The path input must not have a . or .. component or a doubled or trailing separator')
+    expect(reply.data).to be_empty
+  end
+
+  it 'refuses a path with a trailing separator' do
+    reply = run_agent('stat', { path: "#{root}/" })
+
+    expect(reply.statuscode).to eq(4)
+    expect(reply.statusmsg).to include('The path input must not have a . or .. component or a doubled or trailing separator')
+    expect(reply.data).to be_empty
+  end
+
+  it 'refuses a path that begins with 2 separators, which only Windows reads as a UNC path' do
+    reply = run_agent('stat', { path: "/#{file}" })
+
+    expect(reply.statuscode).to eq(4)
+    expect(reply.statusmsg).to include('The path input must not have a . or .. component or a doubled or trailing separator')
+    expect(reply.data).to be_empty
+  end
+
+  it 'describes the root as an existing directory, since a root keeps its separator' do
+    reply = run_agent('stat', { path: '/' })
+
+    expect(reply.statuscode).to eq(0)
+    expect(reply.data).to include('exists' => true, 'type' => 'directory')
+  end
+
+  it 'describes a file named ..data in a directory named ..., since neither is a . or .. component' do
+    dotted = File.join(root, '...', '..data')
+    Dir.mkdir(File.dirname(dotted))
+    File.write(dotted, content)
+
+    reply = run_agent('stat', { path: dotted })
+
+    expect(reply.statuscode).to eq(0)
+    expect(reply.data).to include('exists' => true, 'type' => 'file', 'size' => content.bytesize)
+  end
+
   it 'refuses a path with a NUL byte' do
     # 0.chr is the NUL, spelled this way so the byte is visible in review.
     with_nul = "#{file}#{0.chr}.txt"
@@ -176,12 +226,5 @@ RSpec.describe 'the file_transfer agent stat action' do
 
     expect(reply.statuscode).to eq(4)
     expect(reply.statusmsg).to include('The path input must be an absolute path')
-  end
-
-  it 'normalizes parent references in the path before describing it' do
-    reply = run_agent('stat', { path: "/etc/..#{file}" })
-
-    expect(reply.statuscode).to eq(0)
-    expect(reply.data).to include('exists' => true, 'type' => 'file', 'size' => content.bytesize)
   end
 end
