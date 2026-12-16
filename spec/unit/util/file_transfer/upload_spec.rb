@@ -55,6 +55,41 @@ RSpec.describe MCollective::Util::FileTransfer::Client, '#upload' do
     end
   end
 
+  # A tree whose file node2 refuses, so the upload makes every kind of
+  # request, the stat, a mkdir, the chunks, and an abort.
+  describe 'the user the requests run as' do
+    let(:tree) { File.join(workdir, 'tree') }
+
+    before do
+      FileUtils.mkdir_p(tree)
+      File.binwrite(File.join(tree, 'a.txt'), 'a')
+      stub_mkdir
+      stub_put do |args, names|
+        names.map do |name|
+          next rpc_result(name, {}, statuscode: 1, statusmsg: 'No space left on device') if name == node2 && args[:final]
+
+          rpc_result(name, {})
+        end
+      end
+    end
+
+    it 'goes with every request of an upload run as that user, and the log names the user' do
+      outcomes = client.upload(tree, '/opt/app/tree', nodes, run_as: 'deploy')
+
+      expect(rpc.calls.map(&:first).uniq).to contain_exactly(:stat, :mkdir, :put, :abort)
+      expect(rpc.calls.map { |call| call[1][:run_as] }).to all(eq('deploy'))
+      expect(outcomes[node1]).to be_success
+      expect(log.infos).to eq(["Upload of #{tree} to /opt/app/tree on 2 nodes as deploy"])
+    end
+
+    it 'goes with no request of an upload without one, so an agent older than 1.1.0 accepts them' do
+      client.upload(tree, '/opt/app/tree', nodes)
+
+      expect(rpc.calls.map(&:first).uniq).to contain_exactly(:stat, :mkdir, :put, :abort)
+      expect(rpc.calls.flat_map { |call| call[1].keys }).not_to include(:run_as)
+    end
+  end
+
   it 'uploads into an existing directory on the nodes whose destination is one, every chunk once per destination path' do
     stub_stat do |_args, names|
       names.map { |name| rpc_result(name, { exists: true, type: name == node2 ? 'directory' : 'file' }) }

@@ -69,15 +69,17 @@ module MCollective
         # @param destination [String] The path on every node. An existing directory receives
         #   the file or tree inside it, like mv would.
         # @param identities [Array<String>] The nodes to send to
+        # @param run_as [String, nil] The user every request of the upload runs as on the nodes, which
+        #   needs agent 1.1.0 or later on a Choria server that runs as root, or nil for the server's own user
         # @return [Hash{String => Outcome}] By identity, with success being the path the file was written to
         # @raise [ArgumentError] When the source name or the destination is not valid UTF-8
         # @raise [SystemCallError] When the source cannot be stat-ed, such as one that does not
         #   exist. A source that can be stat-ed and then not read fails every node in the outcome instead.
-        def upload(source, destination, identities)
+        def upload(source, destination, identities, run_as: nil)
           source = utf8(source, 'source name')
           destination = utf8(destination, 'destination')
-          @logger.info("Upload of #{source} to #{destination} on #{nodes(identities)}")
-          Upload.new(rpc: @rpc, logger: @logger).run(source, destination, identities)
+          @logger.info("Upload of #{source} to #{destination} on #{nodes(identities)}#{as_user(run_as)}")
+          Upload.new(rpc: @rpc, logger: @logger, run_as: run_as).run(source, destination, identities)
         end
 
         # Fetches a file or tree from each node into its own local directory.
@@ -85,17 +87,25 @@ module MCollective
         # @param source [String] The path on every node
         # @param destination_dirs [Hash{String => String}] Identity to the local directory that
         #   receives its copy, named after the last component of the source
+        # @param run_as [String, nil] The user every request of the download runs as on the nodes, which
+        #   needs agent 1.1.0 or later on a Choria server that runs as root, or nil for the server's own user
         # @return [Hash{String => Outcome}] By identity, with success being the local path
         # @raise [ArgumentError] When the source name or a destination directory is not valid
         #   UTF-8, before any call to the nodes
-        def download(source, destination_dirs)
+        def download(source, destination_dirs, run_as: nil)
           source = utf8(source, 'source name')
           destination_dirs = destination_dirs.to_h { |identity, directory| [identity, utf8(directory, "destination directory for #{identity}")] }
-          @logger.info("Download of #{source} from #{nodes(destination_dirs.keys)}")
-          Download.new(rpc: @rpc, logger: @logger).run(source, destination_dirs)
+          @logger.info("Download of #{source} from #{nodes(destination_dirs.keys)}#{as_user(run_as)}")
+          Download.new(rpc: @rpc, logger: @logger, run_as: run_as).run(source, destination_dirs)
         end
 
         private
+
+        # @param run_as [String, nil]
+        # @return [String] Names the user for a log line, or is empty without one
+        def as_user(run_as)
+          run_as ? " as #{run_as}" : ''
+        end
 
         # Checks a UTF-8 copy, since a process without a locale passes bytes.
         #

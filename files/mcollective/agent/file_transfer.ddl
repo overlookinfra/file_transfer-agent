@@ -18,6 +18,14 @@ action "abort", :description => "Remove the temporary file of an upload that wil
         :maxlength   => 4096,
         :optional    => false
 
+  input :run_as,
+        :prompt      => "Run As",
+        :description => "User to run the action as",
+        :type        => :string,
+        :validation  => '\A.+\z',
+        :maxlength   => 255,
+        :optional    => true
+
   input :token,
         :prompt      => "Token",
         :description => "Token that names the temporary file, 16 lowercase hex characters chosen by the caller for one file",
@@ -54,6 +62,14 @@ action "get", :description => "Read a chunk of a file as base64" do
         :validation  => '\A.+\z',
         :maxlength   => 4096,
         :optional    => false
+
+  input :run_as,
+        :prompt      => "Run As",
+        :description => "User to run the action as",
+        :type        => :string,
+        :validation  => '\A.+\z',
+        :maxlength   => 255,
+        :optional    => true
 
   output :bytes,
          :description => "Raw bytes in the chunk",
@@ -94,6 +110,14 @@ action "list", :description => "List every entry under a directory" do
         :maxlength   => 4096,
         :optional    => false
 
+  input :run_as,
+        :prompt      => "Run As",
+        :description => "User to run the action as",
+        :type        => :string,
+        :validation  => '\A.+\z',
+        :maxlength   => 255,
+        :optional    => true
+
   output :entries,
          :description => "Every entry under the directory, parents before their contents, with name relative to the directory, type, symlink, size, mode, and mtime, and with checksum the sha256 of each regular file, or null and an error for one the agent cannot read",
          :type        => "array",
@@ -118,6 +142,14 @@ action "mkdir", :description => "Create a directory and any missing parents" do
         :validation  => '\A.+\z',
         :maxlength   => 4096,
         :optional    => false
+
+  input :run_as,
+        :prompt      => "Run As",
+        :description => "User to run the action as",
+        :type        => :string,
+        :validation  => '\A.+\z',
+        :maxlength   => 255,
+        :optional    => true
 end
 
 action "put", :description => "Write a chunk of a file under a temporary name beside its destination, verifying it and renaming it into place on the final chunk" do
@@ -158,6 +190,14 @@ action "put", :description => "Write a chunk of a file under a temporary name be
         :description => "Byte offset to write at, where 0 creates the file",
         :type        => :integer,
         :optional    => false
+
+  input :run_as,
+        :prompt      => "Run As",
+        :description => "User to run the action as",
+        :type        => :string,
+        :validation  => '\A.+\z',
+        :maxlength   => 255,
+        :optional    => true
 
   input :sha256,
         :prompt      => "SHA-256",
@@ -207,6 +247,14 @@ action "stat", :description => "Report whether a path exists and describe it" do
         :validation  => '\A.+\z',
         :maxlength   => 4096,
         :optional    => false
+
+  input :run_as,
+        :prompt      => "Run As",
+        :description => "User to run the action as",
+        :type        => :string,
+        :validation  => '\A.+\z',
+        :maxlength   => 255,
+        :optional    => true
 
   output :exists,
          :description => "Whether the path exists",

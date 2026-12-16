@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require 'spec_helper'
+require 'etc'
 require 'mcollective/util/indifferent_hash'
 
 # The library over the real agent, one process per request as the Choria
@@ -93,5 +94,40 @@ RSpec.describe MCollective::Util::FileTransfer::Client do
 
     expect(downloaded[node1]).to be_success
     expect(File.read(File.join(download_dir, 'tree', 'top.txt'))).to eq('top')
+  end
+
+  it 'sends the user to the agent, which refuses the upload for a user that the node does not have' do
+    source = local_file('source.bin', 'content')
+    destination = File.join(workdir, 'delivered.bin')
+
+    uploaded = client.upload(source, destination, [node1], run_as: 'no-such-user')
+
+    expect(uploaded[node1].error_kind).to eq(:transfer_failed)
+    expect(uploaded[node1].error_message).to include('The user no-such-user cannot be found on this node')
+    expect(File.exist?(destination)).to be(false)
+  end
+
+  it 'uploads a file as another user, who then owns it, and downloads it back as that user' do
+    skip('needs root to switch to another user') unless Process.euid.zero?
+
+    nobody = Etc.getpwnam('nobody')
+    # The user has to pass through the work directory, which mktmpdir made for its owner alone.
+    File.chmod(0o755, workdir)
+    owned = File.join(workdir, 'owned')
+    Dir.mkdir(owned)
+    File.chown(nobody.uid, nobody.gid, owned)
+    content = SecureRandom.random_bytes(40_000)
+    source = local_file('source.bin', content)
+    delivered = File.join(owned, 'source.bin')
+
+    uploaded = client.upload(source, owned, [node1], run_as: 'nobody')
+
+    expect(uploaded[node1].path).to eq(delivered)
+    expect(File.stat(delivered).uid).to eq(nobody.uid)
+
+    downloaded = client.download(delivered, { node1 => download_dir }, run_as: 'nobody')
+
+    expect(downloaded[node1]).to be_success
+    expect(File.binread(File.join(download_dir, 'source.bin'))).to eq(content)
   end
 end
