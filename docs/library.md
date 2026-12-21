@@ -12,7 +12,9 @@ from the next step, and at the end turns the nodes that passed every step
 into successes, in one place. The files move through a `Sender` or a
 `Receiver`, chunk by chunk, and every chunk, like every other step, is one
 `Rpc` call, which is one request to a set of nodes with their replies.
-Nothing is shared between layers and nothing reaches up.
+Nothing is shared between layers and nothing reaches up. A `run_as:` user
+goes down from the Client as the `run_as` input, which every request of the
+action adds, and without a user no request has the input.
 
 ```
 callers          mco file_transfer, OpenBolt's Choria transport, any Ruby caller
