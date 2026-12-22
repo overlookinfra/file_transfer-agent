@@ -59,8 +59,11 @@ and loads only the standard library. On POSIX nodes the server runs the
 script through its shebang, `/opt/puppetlabs/puppet/bin/ruby
 --disable-gems`, which skips rubygems, most of a Ruby start. On Windows the
 server resolves the agent's name through `PATHEXT`, so the module installs
-`file_transfer.bat` beside the script, which runs it with the Puppet
-agent's `ruby.exe` at its default path and the same flag. There the last
+`file_transfer.bat` beside the script. That launcher runs the script with
+the same flag and with the `ruby.exe` in the install directory of the
+OpenVox agent. The launcher reads that directory from the registry, where
+the OpenVox agent's installer records it, and uses `C:\Program Files\Puppet
+Labs\Puppet` when the registry does not contain it. On Windows, the last
 component of a destination may not contain a colon, a reserved device name
 such as `CON` or `COM1`, or a trailing dot or space, since Windows would
 put the file somewhere other than asked.
