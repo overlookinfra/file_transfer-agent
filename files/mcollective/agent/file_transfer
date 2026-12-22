@@ -14,6 +14,9 @@
 # final chunk verifies it and renames it into place. The agent reads no
 # settings and keeps nothing between requests.
 #
+# For a request with run_as, the process switches to that user before the
+# action touches a path, so the user's own permissions apply to every path.
+#
 # For now, to keep the code simple, chunks are expected to be sent and received
 # in order.
 
@@ -92,6 +95,7 @@ module FileTransfer
     def reply
       return FileTransfer.failure_reply(UNKNOWN_ACTION, "Unknown action #{@action.inspect}") unless ACTIONS.include?(@action)
 
+      switch_user(@data['run_as']) if @data['run_as']
       { 'statuscode' => OK, 'statusmsg' => 'OK', 'data' => method(@action).call }
     rescue Failure => e
       FileTransfer.failure_reply(e.statuscode, e.message, e.data)
@@ -103,6 +107,30 @@ module FileTransfer
     end
 
     private
+
+    # Switches this process to the user permanently, the real, effective,
+    # and saved ids alike, with the user's groups in place of root's. The
+    # reply file is already open by then, since FileTransfer.run opens it
+    # before the request runs.
+    #
+    # @param user [String] The run_as input
+    # @raise [Failure] On Windows, or when the node has no such user
+    def switch_user(user)
+      raise Failure.new(INVALID_DATA, 'The run_as input is not supported on Windows') if WINDOWS
+
+      # etc is loaded only for a request with run_as.
+      require 'etc'
+      entry = begin
+        Etc.getpwnam(user)
+      rescue ArgumentError
+        raise Failure.new(ABORTED, "The user #{user} cannot be found on this node")
+      end
+      # Only root may change the groups, so the user id changes last. The
+      # other order would leave the group changes to fail with EPERM.
+      Process.initgroups(entry.name, entry.gid)
+      Process::GID.change_privilege(entry.gid)
+      Process::UID.change_privilege(entry.uid)
+    end
 
     # Writes one chunk to the temporary file beside the destination. The
     # final chunk verifies the file and renames it into place.
@@ -505,18 +533,27 @@ module FileTransfer
   #
   # @param env [Hash{String => String}] The process environment
   def self.run(env)
-    output = if env['CHORIA_EXTERNAL_PROTOCOL'] == ACTIVATION_PROTOCOL
-               { 'activate' => true }
-             else
-               # The server starts the agent without a locale, so a plain read
-               # would tag the request US-ASCII and fail on a non-ASCII path.
-               request = JSON.parse(File.read(env.fetch('CHORIA_EXTERNAL_REQUEST'), encoding: Encoding::UTF_8))
-               Agent.new(request).reply
-             end
-    File.write(env.fetch('CHORIA_EXTERNAL_REPLY'), JSON.generate(output))
-  rescue StandardError => e
-    warn "The file_transfer agent raised #{e.class}: #{e.message}\n#{e.backtrace.join("\n")}"
-    File.write(env.fetch('CHORIA_EXTERNAL_REPLY'), JSON.generate(failure_reply(UNKNOWN_ERROR, "#{e.class}: #{e.message}")))
+    # A request with run_as switches this process to the user, who cannot
+    # open a file that the server created for root, so the reply file is
+    # opened first.
+    File.open(env.fetch('CHORIA_EXTERNAL_REPLY'), 'w') do |reply_file|
+      output = if env['CHORIA_EXTERNAL_PROTOCOL'] == ACTIVATION_PROTOCOL
+                 { 'activate' => true }
+               else
+                 # The server starts the agent without a locale, so a plain read
+                 # would tag the request US-ASCII and fail on a non-ASCII path.
+                 request = JSON.parse(File.read(env.fetch('CHORIA_EXTERNAL_REQUEST'), encoding: Encoding::UTF_8))
+                 Agent.new(request).reply
+               end
+      reply_file.write(JSON.generate(output))
+    rescue StandardError => e
+      warn "The file_transfer agent raised #{e.class}: #{e.message}\n#{e.backtrace.join("\n")}"
+      # The file is emptied first. A reply that could not be written in full
+      # leaves its first bytes, and a failure reply behind them would not be JSON.
+      reply_file.rewind
+      reply_file.truncate(0)
+      reply_file.write(JSON.generate(failure_reply(UNKNOWN_ERROR, "#{e.class}: #{e.message}")))
+    end
   end
 end
 

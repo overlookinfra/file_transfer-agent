@@ -22,9 +22,12 @@ module MCollective
 
         # @param rpc [Rpc]
         # @param logger [#debug, #info, #warn, #error]
-        def initialize(rpc:, logger:)
+        # @param run_as [String, nil] The user that every request runs as on the nodes, or nil, which
+        #   leaves run_as out of every request, since an agent before 1.1.0 refuses the input
+        def initialize(rpc:, logger:, run_as:)
           @rpc = rpc
           @logger = logger
+          @run_as = run_as
         end
 
         # Sends the file with the source's own mode to each identity's path in
@@ -125,7 +128,7 @@ module MCollective
           failures = {}
           identities.group_by { |identity| destinations[identity] }.each do |destination, group|
             context = "file_transfer.put #{destination}#{' (final)' if args[:final]}"
-            response = @rpc.call(group, context, batch_size: @rpc.upload_batch_size) { |client| client.put(args.merge(destination: destination)) }
+            response = @rpc.call(group, context, batch_size: @rpc.upload_batch_size) { |client| client.put(args.merge(destination: destination, **{ run_as: @run_as }.compact)) }
             response.errors.each do |identity, outcome|
               actual = response.aborted.dig(identity, :sha256)
               mismatch = args[:sha256] && actual.is_a?(String) && actual != args[:sha256]
@@ -144,7 +147,7 @@ module MCollective
         # @param token [String] The token that names the temporary file
         def send_abort(destinations, token)
           destinations.keys.group_by { |identity| destinations[identity] }.each do |destination, identities|
-            response = @rpc.call(identities, "file_transfer.abort #{destination}") { |client| client.abort(destination: destination, token: token) }
+            response = @rpc.call(identities, "file_transfer.abort #{destination}") { |client| client.abort(destination: destination, token: token, **{ run_as: @run_as }.compact) }
             response.errors.each do |identity, outcome|
               @logger.warn("The temporary file #{TEMP_PREFIX}#{token} beside #{destination} may remain on #{identity}, since its abort failed: " \
                            "#{outcome.error_message}")

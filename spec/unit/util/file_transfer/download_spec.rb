@@ -339,6 +339,28 @@ RSpec.describe MCollective::Util::FileTransfer::Client, '#download' do
     expect(File.binread(File.join(dir_for(node2), 'data', 'inner.txt'))).to eq('data')
   end
 
+  # A tree, so the download makes every kind of request, the stat, the
+  # listing, and the gets.
+  describe 'the user the requests run as' do
+    before { stub_flat_tree({ node1 => { 'a.txt' => 'a' }, node2 => { 'b.txt' => 'b' } }) }
+
+    it 'goes with every request of a download run as that user, and the log names the user' do
+      outcomes = client.download('/srv/data', destination_dirs, run_as: 'deploy')
+
+      expect(outcomes.values).to all(be_success)
+      expect(rpc.calls.map(&:first).uniq).to contain_exactly(:stat, :list, :get)
+      expect(rpc.calls.map { |call| call[1][:run_as] }).to all(eq('deploy'))
+      expect(log.infos).to eq(['Download of /srv/data from 2 nodes as deploy'])
+    end
+
+    it 'goes with no request of a download without one, so an agent older than 1.1.0 accepts them' do
+      client.download('/srv/data', destination_dirs)
+
+      expect(rpc.calls.map(&:first).uniq).to contain_exactly(:stat, :list, :get)
+      expect(rpc.calls.flat_map { |call| call[1].keys }).not_to include(:run_as)
+    end
+  end
+
   context 'with a directory tree' do
     # Each directory gets its listed permission bits plus the owner's, under
     # the umask, as net-scp makes one, so a read-only one stays writable while

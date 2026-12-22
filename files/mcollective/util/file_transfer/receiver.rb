@@ -32,9 +32,12 @@ module MCollective
 
         # @param rpc [Rpc]
         # @param logger [#debug, #info, #warn, #error]
-        def initialize(rpc:, logger:)
+        # @param run_as [String, nil] The user that every request runs as on the nodes, or nil, which
+        #   leaves run_as out of every request, since an agent before 1.1.0 refuses the input
+        def initialize(rpc:, logger:, run_as:)
           @rpc = rpc
           @logger = logger
+          @run_as = run_as
         end
 
         # Receives the file from the nodes, one download round at a time.
@@ -126,7 +129,7 @@ module MCollective
         def fetch_round(source, offset, arrivals)
           failures = {}
           max_bytes = @rpc.message_data_bytes
-          response = @rpc.call(arrivals.keys, "file_transfer.get #{source}") { |client| client.get(path: source, offset: offset, max_bytes: max_bytes) }
+          response = @rpc.call(arrivals.keys, "file_transfer.get #{source}") { |client| client.get(path: source, offset: offset, max_bytes: max_bytes, **{ run_as: @run_as }.compact) }
           response.responded.each do |identity, data|
             arrival = arrivals[identity]
             content = begin

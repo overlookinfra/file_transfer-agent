@@ -16,10 +16,13 @@ module MCollective
       class Upload
         # @param rpc [Rpc]
         # @param logger [#debug, #info, #warn, #error]
-        def initialize(rpc:, logger:)
+        # @param run_as [String, nil] The user that every request runs as on the nodes, or nil, which
+        #   leaves run_as out of every request, since an agent before 1.1.0 refuses the input
+        def initialize(rpc:, logger:, run_as:)
           @rpc = rpc
           @logger = logger
-          @sender = Sender.new(rpc: rpc, logger: logger)
+          @run_as = run_as
+          @sender = Sender.new(rpc: rpc, logger: logger, run_as: run_as)
         end
 
         # Sends the source, a file or a tree, to the destination on every node.
@@ -65,7 +68,7 @@ module MCollective
           # The agent refuses a trailing separator, so the nodes are asked
           # without the one that names a directory here.
           path = LocalPath.without_trailing_separator(destination)
-          response = @rpc.call(identities, "file_transfer.stat #{path}") { |client| client.stat(path: path) }
+          response = @rpc.call(identities, "file_transfer.stat #{path}") { |client| client.stat(path: path, **{ run_as: @run_as }.compact) }
           failures = response.errors.dup
           destinations = {}
           response.responded.each do |identity, data|
@@ -171,7 +174,7 @@ module MCollective
         def mkdir_remote(destinations, mode)
           failures = {}
           destinations.keys.group_by { |identity| destinations[identity] }.each do |path, identities|
-            response = @rpc.call(identities, "file_transfer.mkdir #{path}") { |client| client.mkdir(path: path, mode: mode) }
+            response = @rpc.call(identities, "file_transfer.mkdir #{path}") { |client| client.mkdir(path: path, mode: mode, **{ run_as: @run_as }.compact) }
             failures.merge!(response.errors)
           end
           failures

@@ -19,10 +19,13 @@ module MCollective
       class Download
         # @param rpc [Rpc]
         # @param logger [#debug, #info, #warn, #error]
-        def initialize(rpc:, logger:)
+        # @param run_as [String, nil] The user that every request runs as on the nodes, or nil, which
+        #   leaves run_as out of every request, since an agent before 1.1.0 refuses the input
+        def initialize(rpc:, logger:, run_as:)
           @rpc = rpc
           @logger = logger
-          @receiver = Receiver.new(rpc: rpc, logger: logger)
+          @run_as = run_as
+          @receiver = Receiver.new(rpc: rpc, logger: logger, run_as: run_as)
         end
 
         # Fetches the source from every node into that node's directory, under
@@ -76,7 +79,7 @@ module MCollective
         # @return [Array(Hash{String => Hash}, Hash{String => Outcome})] The description per
         #   identity that can be read from, and the failures
         def describe_source(identities, source)
-          response = @rpc.call(identities, "file_transfer.stat #{source}") { |client| client.stat(path: source, checksum: true) }
+          response = @rpc.call(identities, "file_transfer.stat #{source}") { |client| client.stat(path: source, checksum: true, **{ run_as: @run_as }.compact) }
           failures = response.errors.dup
           descriptions = {}
           response.responded.each do |identity, description|
@@ -191,7 +194,7 @@ module MCollective
           failures = {}
           identities.each_slice(Rpc::DOWNLOAD_BATCH_SIZE) do |group|
             response = @rpc.call(group, "file_transfer.list #{source}") do |client|
-              client.list(path: source, max_bytes: @rpc.message_data_bytes, checksum: true)
+              client.list(path: source, max_bytes: @rpc.message_data_bytes, checksum: true, **{ run_as: @run_as }.compact)
             end
             failures.merge!(response.errors)
             response.responded.each do |identity, data|

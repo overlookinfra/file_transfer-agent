@@ -65,6 +65,12 @@ component of a destination may not contain a colon, a reserved device name
 such as `CON` or `COM1`, or a trailing dot or space, since Windows would
 put the file somewhere other than asked.
 
+A request with `run_as` needs agent 1.1.0 or later. The client library
+sends `run_as` only when a caller passes it, so a caller that does not can
+use agent 1.0.0, which refuses a request that has it. The other
+requirements of `run_as` are in
+[Running as another user](#running-as-another-user).
+
 The controller also needs choria-mcorpc-support 2.28.0 or later, which
 requires Ruby 3.4 or later. The library reads the loaded gem's version
 when a `Client` is built and refuses an older gem before any node is
@@ -96,10 +102,12 @@ separator, so a policy sees the path that the agent uses. The agent follows
 symbolic links, so a rule that denies a path does not cover a link to that
 path, and a link inside an allowed directory leads out of it. Prefer rules
 that allow directories over rules that deny single paths. Pass a policy file
-through `mcollective_agent_file_transfer::rego_policy_source`.
+through `mcollective_agent_file_transfer::rego_policy_source`. The rego
+provider sees `run_as` as `input.data.run_as`, so a policy can also limit
+the users that a caller may run as.
 
-The agent runs with the Choria server's privileges and has no allowlist of
-its own.
+The agent runs with the Choria server's privileges, or with the user's for a
+request with `run_as`, and has no allowlist of paths or users of its own.
 
 ## Command line
 
@@ -152,7 +160,9 @@ path the file was written to, a failure an `error_kind` and an
 `error_message`. The kinds are `no_response`, `rpc_error`, `rpc_failed`,
 `transfer_failed`, `payload_too_large`, and `checksum_mismatch`. `download`
 takes the local directory that receives each node's copy and returns the
-same.
+same. Both take a `run_as:` keyword with a user name, which every request
+of the transfer sends as the `run_as` input (see
+[Running as another user](#running-as-another-user)).
 
 The arguments of `Client.new`:
 
@@ -199,11 +209,37 @@ directory and one directory per node under it, like OpenBolt does for other
 transports, and gives each copy the mode the node reported, under the
 umask, with the owner always able to read and write it.
 
+With `run_as`, a transfer reads and writes on each node as that user. A file
+or directory that an upload creates belongs to the user, who needs write
+access to the directory that receives it.
+
 Every file is assembled under the name `.file_transfer-<token>` beside its
 destination and renamed into place once verified. The one thing a transfer
 can leave behind is such a file, when the caller exited in the middle of it
 or the node could not be reached to remove it, and it is safe to remove by
 hand.
+
+## Running as another user
+
+A request with the `run_as` input does its work on the node as that user,
+so the user's own permissions decide every read and write. The client
+library sends it with every request of a transfer when the caller passes
+`run_as:` to `upload` or `download`. `mco file_transfer` has no option for
+it. A request without `run_as` runs with the server's privileges.
+
+Switching to another user needs a Choria server that runs as root on a
+POSIX node. These requests fail on the node, and the library reports each
+failure as that node's outcome:
+
+- A user that the node does not have answers `Aborted` with "The user NAME
+  cannot be found on this node", a `transfer_failed` outcome.
+- Any `run_as` on Windows answers `InvalidData` with "The run_as input is
+  not supported on Windows", an `rpc_error` outcome.
+- A server that does not run as root answers `Aborted` with the operating
+  system's refusal of the switch, a `transfer_failed` outcome.
+
+How the agent switches is in
+[docs/agent.md](docs/agent.md#running-a-request-as-another-user).
 
 ## Releasing
 
@@ -241,8 +277,8 @@ these repository settings:
 ## Further reading
 
 - [docs/agent.md](docs/agent.md): why the agent is an external agent, its
-  6 actions with their inputs and outputs, the temporary file, and the DDL
-  files.
+  6 actions with their inputs and outputs, the temporary file, how it runs
+  a request as another user, and the DDL files.
 - [docs/library.md](docs/library.md): how the client library is layered,
   the message, batch and round sizes and the limits behind them, the
   timeouts, unthreaded publishing, and the gem fixes it depends on.

@@ -96,6 +96,7 @@ RSpec.describe 'the file_transfer DDL' do
     'list with checksum' => ['list', { path: '/tmp', max_bytes: 524_288, checksum: true }],
     'mkdir with a mode' => ['mkdir', { path: '/tmp/d', mode: '0700' }],
     'mkdir without a mode' => ['mkdir', { path: '/tmp/d' }],
+    'a run_as of 255 characters, as long as a user name that NSS gives' => ['stat', { path: '/tmp/x', run_as: 'u' * 255 }],
   }
 
   rejected = {
@@ -127,6 +128,9 @@ RSpec.describe 'the file_transfer DDL' do
     'stat without a path' => ['stat', {}],
     'a path with a newline' => ['stat', { path: "/tmp/a\nb" }],
     'an unknown action' => ['delete', { path: '/tmp/x' }],
+    'a run_as of 256 characters' => ['stat', { path: '/tmp/x', run_as: 'u' * 256 }],
+    'an empty run_as' => ['get', { path: '/tmp/x', offset: 0, max_bytes: 10, run_as: '' }],
+    'a run_as with a newline' => ['put', { destination: '/x', token: token, offset: 0, data: empty_chunk, run_as: "deploy\nroot" }],
   }
 
   describe 'request validation on the client' do
