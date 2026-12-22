@@ -2,6 +2,19 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.1.0](https://github.com/overlookinfra/file_transfer-agent/tree/1.1.0) (2026-12-22)
+
+[Full Changelog](https://github.com/overlookinfra/file_transfer-agent/compare/1.0.0...1.1.0)
+
+**Implemented enhancements:**
+
+- Add run\_as to the agent and the client library [\#11](https://github.com/overlookinfra/file_transfer-agent/pull/11) ([nmburgan](https://github.com/nmburgan))
+
+**Fixed bugs:**
+
+- Find the OpenVox agent's Ruby through the registry on Windows [\#12](https://github.com/overlookinfra/file_transfer-agent/pull/12) ([nmburgan](https://github.com/nmburgan))
+- Refuse . and .. components and extra separators in file\_transfer paths [\#9](https://github.com/overlookinfra/file_transfer-agent/pull/9) ([nmburgan](https://github.com/nmburgan))
+
 ## [1.0.0](https://github.com/overlookinfra/file_transfer-agent/tree/1.0.0) (2026-11-05)
 
 [Full Changelog](https://github.com/overlookinfra/file_transfer-agent/compare/a84f7931599af02d13a06df2ea3ff717316b4f19...1.0.0)
