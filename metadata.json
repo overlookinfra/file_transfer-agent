@@ -1,6 +1,6 @@
 {
   "name": "overlookinfra-mcollective_agent_file_transfer",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "author": "Overlook InfraTech",
   "license": "Apache-2.0",
   "summary": "Chunked file transfer with SHA-256 verification",
