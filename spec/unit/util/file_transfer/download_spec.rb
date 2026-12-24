@@ -99,6 +99,17 @@ RSpec.describe MCollective::Util::FileTransfer::Client, '#download' do
     expect(File.read(File.join(dir_for(node1), 'data', 'one.txt'))).to eq('one')
   end
 
+  it 'asks for each file of a tree under a Windows root with no second separator' do
+    stub_directory_stats
+    rpc.on(:list) { |_args, names| results_for(names, { entries: [file_entry('one.txt', 'one')] }) }
+    stub_get { |_path, _name| 'one' }
+
+    outcomes = client.download('C:\\', destination_dirs.slice(node1))
+
+    expect(get_calls.map { |call| call[:path] }).to eq(['C:\\one.txt'])
+    expect(outcomes[node1]).to be_success
+  end
+
   it 'assembles each copy beside its destination at 0600 under a temporary name, and places it once verified' do
     stub_file_stats
     seen = []

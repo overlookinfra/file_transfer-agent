@@ -169,7 +169,7 @@ module MCollective
             # entry decides for that node.
             directories, files = group.partition { |identity| per_node[identity][:type] == 'directory' }
             failures.merge!(create_directory(per_node, destinations.slice(*directories)))
-            failures.merge!(fetch_file(File.join(source, relative), per_node, destinations.slice(*files)))
+            failures.merge!(fetch_file(LocalPath.join_node_path(source, relative), per_node, destinations.slice(*files)))
           end
           failures
         end
@@ -206,11 +206,11 @@ module MCollective
 
               data[:entries].each do |entry|
                 if entry[:type] == 'directory' && entry[:symlink]
-                  @logger.warn("Skipping #{File.join(source, entry[:name])} on #{identity}, a symbolic link to a directory")
+                  @logger.warn("Skipping #{LocalPath.join_node_path(source, entry[:name])} on #{identity}, a symbolic link to a directory")
                 elsif ['file', 'directory'].include?(entry[:type])
                   listed[entry[:name]][identity] = entry
                 else
-                  @logger.warn("Skipping #{File.join(source, entry[:name])} on #{identity}, which is not a regular file or directory")
+                  @logger.warn("Skipping #{LocalPath.join_node_path(source, entry[:name])} on #{identity}, which is not a regular file or directory")
                 end
               end
             end
@@ -239,9 +239,9 @@ module MCollective
 
           unreadable = entries.select { |entry| entry[:type] == 'file' && entry[:error] }
           unless unreadable.empty?
-            unreadable.each { |entry| @logger.warn("#{File.join(source, entry[:name])} on #{identity} could not be read for its digest: #{entry[:error]}") }
+            unreadable.each { |entry| @logger.warn("#{LocalPath.join_node_path(source, entry[:name])} on #{identity} could not be read for its digest: #{entry[:error]}") }
             return Outcome.failure(identity, :transfer_failed,
-              "#{File.join(source, unreadable.first[:name])} on #{identity} could not be read for its digest: #{unreadable.first[:error]}")
+              "#{LocalPath.join_node_path(source, unreadable.first[:name])} on #{identity} could not be read for its digest: #{unreadable.first[:error]}")
           end
 
           unusable = entries.find do |entry|

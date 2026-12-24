@@ -73,9 +73,7 @@ module MCollective
           destinations = {}
           response.responded.each do |identity, data|
             if data[:type] == 'directory'
-              # Only a root still ends in a separator, and File.join on a
-              # POSIX controller would add a second one behind a backslash.
-              destinations[identity] = LocalPath.names_directory?(path) ? path + name : File.join(path, name)
+              destinations[identity] = LocalPath.join_node_path(path, name)
             elsif !directory && LocalPath.names_directory?(destination)
               failures[identity] = Outcome.failure(identity, :transfer_failed,
                 "#{destination} #{data[:exists] ? 'is not a directory' : 'does not exist'} on #{identity}")
