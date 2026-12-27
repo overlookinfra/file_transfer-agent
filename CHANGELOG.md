@@ -2,6 +2,14 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.1.1](https://github.com/overlookinfra/file_transfer-agent/tree/1.1.1) (2026-12-27)
+
+[Full Changelog](https://github.com/overlookinfra/file_transfer-agent/compare/1.1.0...1.1.1)
+
+**Fixed bugs:**
+
+- Call reg.exe by its full path, and download a tree from a drive root [\#14](https://github.com/overlookinfra/file_transfer-agent/pull/14) ([nmburgan](https://github.com/nmburgan))
+
 ## [1.1.0](https://github.com/overlookinfra/file_transfer-agent/tree/1.1.0) (2026-12-22)
 
 [Full Changelog](https://github.com/overlookinfra/file_transfer-agent/compare/1.0.0...1.1.0)
