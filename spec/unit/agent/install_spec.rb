@@ -16,6 +16,17 @@ RSpec.describe 'the file_transfer module as installed' do
     end
   end
 
+  # The Choria server starts the launcher in the server's temp directory, where
+  # cmd.exe would look first for a program that is named without a path.
+  describe 'the Windows launcher' do
+    it 'names every program it starts by a path that begins with a variable or a drive' do
+      programs = File.read("#{AGENT}.bat").scan(/[^\s"']*\.exe/)
+
+      expect(programs.map { |program| program.split('\\').last }).to eq(['reg.exe', 'reg.exe', 'ruby.exe'])
+      expect(programs).to all(match(/\A(%\w+%|[A-Z]:)\\/))
+    end
+  end
+
   # The Puppet module installs the files data/plugin.yaml lists and no
   # others, while the specs load the library straight from the repository.
   describe 'the list of files' do

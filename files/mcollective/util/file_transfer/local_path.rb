@@ -61,6 +61,17 @@ module MCollective
           path.sub(path.start_with?('/') ? %r{(?<=[^/])/+\z} : %r{(?<=[^/\\:])[/\\]+\z}, '')
         end
 
+        # The path of an entry under a directory on a node. Only a root still
+        # ends in a separator, and File.join on a POSIX controller would add a
+        # second one behind a backslash, which the agent refuses.
+        #
+        # @param directory [String] As without_trailing_separator returns it
+        # @param relative [String] The entry's path relative to the directory
+        # @return [String]
+        def self.join_node_path(directory, relative)
+          names_directory?(directory) ? directory + relative : File.join(directory, relative)
+        end
+
         # A process without a locale tags paths as plain bytes, and Find tags
         # each entry like its root, so such a path is read as UTF-8.
         #

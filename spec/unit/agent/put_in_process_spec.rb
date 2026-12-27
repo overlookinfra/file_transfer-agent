@@ -5,8 +5,7 @@ require 'spec_helper'
 load AGENT unless defined?(FileTransfer::Agent)
 
 # What no run of the agent process on this host can reach: the Windows
-# rule for the destination's last component, and a disk that fills under
-# a buffered write.
+# rules for the destination, and a disk that fills under a buffered write.
 RSpec.describe 'the file_transfer put action in process' do
   let(:workdir) { Dir.mktmpdir('file_transfer-in-process') }
 
@@ -18,7 +17,10 @@ RSpec.describe 'the file_transfer put action in process' do
   end
 
   describe 'on Windows' do
-    before { stub_const('FileTransfer::WINDOWS', true) }
+    before do
+      stub_const('FileTransfer::WINDOWS', true)
+      stub_const('FileTransfer::SEPARATORS', ['/', '\\'])
+    end
 
     {
       'a device name' => 'CON',
@@ -34,6 +36,14 @@ RSpec.describe 'the file_transfer put action in process' do
         expect(reply['statusmsg']).to include('on Windows')
         expect(Dir.children(workdir)).to be_empty
       end
+    end
+
+    it 'refuses a destination that ends in a backslash and writes nothing' do
+      reply = put(File.join(workdir, 'conf.d\\'))
+
+      expect(reply['statuscode']).to eq(4)
+      expect(reply['statusmsg']).to include('must name a file')
+      expect(Dir.children(workdir)).to be_empty
     end
 
     it 'accepts a last component that only begins like a device name' do
